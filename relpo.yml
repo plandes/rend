@@ -40,6 +40,7 @@ project:
       - 'dash~=3.0.4'
       - 'dash-bootstrap-components~=2.0.3'
       - 'waitress~=3.0.2'
+      - 'zensols.util~=1.16.18'
       - 'zensols.datdesc~=1.4.5'
   # the program is called on the command line
   has_entry_points: true
