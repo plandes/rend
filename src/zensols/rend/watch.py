@@ -187,9 +187,8 @@ class DirectoryWatcher(object):
                 files[path] = _version(st)
         return files
 
-    def _render(
-            self, path: Path, version: tuple[int, int, int, int, int],
-            show: Callable[[Path], None], lock: Lock) -> None:
+    def _render(self, path: Path, version: tuple[int, int, int, int, int],
+                show: Callable[[Path], None], lock: Lock) -> None:
         # Never interpolate a remote filename into an AppleScript.
         with open(path, 'rb', opener=lambda p, f: os.open(
                 p, f | os.O_NOFOLLOW | os.O_NONBLOCK)) as src:
@@ -213,8 +212,7 @@ class DirectoryWatcher(object):
         finally:
             self._temp_files.register(local, self.retain_seconds)
 
-    def run(
-            self, source: PollingSource | NativeSource,
+    def run(self, source: PollingSource | NativeSource,
             show: Callable[[Path], None], lock: Lock, stop: Event,
             changed: Event) -> None:
         seen = None
@@ -297,8 +295,8 @@ class WatchManager(object):
     watchers: tuple[DirectoryWatcher, ...] = field(default=())
     """Independently configured inboxes to watch."""
 
-    def _source(
-            self, watcher: DirectoryWatcher) -> PollingSource | NativeSource:
+    def _source(self, watcher: DirectoryWatcher) -> \
+            PollingSource | NativeSource:
         name = watcher.observer_name
         if name is None:
             name = f'rend_{platform.system().lower()}_observer'
