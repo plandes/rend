@@ -1,4 +1,5 @@
 import logging
+import platform
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,6 +10,9 @@ from unittest.mock import patch
 from zensols.rend import ApplicationFactory
 from zensols.rend.domain import ConfigurationError
 from zensols.rend.watch import DirectoryWatcher, NativeSource, PollingSource
+
+_IS_DARWIN: bool = platform.system() == 'Darwin'
+_BROWSER_NAME: str = 'DarwinBrowser' if _IS_DARWIN else 'WebBrowser'
 
 
 class _Collector(logging.Handler):
@@ -59,7 +63,7 @@ class TestWatch(TestCase):
         app = ApplicationFactory().get_instance(
             'watch -c test-resources/watch.conf')
         self.assertEqual(
-            'WebBrowser', type(app.browser_manager.browser).__name__)
+            _BROWSER_NAME, type(app.browser_manager.browser).__name__)
         self.assertEqual(2, len(app.watch_manager.watchers))
 
     def test_invalid_configuration(self) -> None:
