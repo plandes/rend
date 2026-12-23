@@ -100,6 +100,12 @@ Fields of a watcher section:
   accepts the launch request (default `False`).
 - `retain_seconds`: how long the private local rendered copy is kept
   (default 3600).
+- `content_security_policy`: when set, a Content Security Policy meta
+  element is injected as the first element of the document head of
+  the private local copy of every HTML document, before it is handed
+  to the browser; the source document is never modified (see
+  [Content Security Policy](#content-security-policy)). When not set,
+  documents render verbatim. PDF documents are never modified.
 
 Publish a complete self-contained HTML or PDF by renaming a temporary file
 within the inbox to a unique final name. Relative assets are not copied.
@@ -112,7 +118,58 @@ Deletion is off by default. **The sample enables deletion** of an unchanged
 source after the viewer accepts the launch request. This does not confirm
 that the page finished loading. Use disposable exports only. The private
 local copy expires after `retain_seconds` (3600 by default) or normal exit.
-Only use trusted inboxes since HTML can run scripts and fetch remote assets.
+Only use trusted inboxes, or set `content_security_policy` on every watcher
+(see below), since HTML can run scripts and fetch remote assets.
+
+#### Content Security Policy
+
+Set `content_security_policy` on each watcher when documents come from
+untrusted virtual machines. The watcher splices the policy into the
+private local copy of each HTML document as
+`<meta http-equiv="Content-Security-Policy" content="...">`, as the first
+element inside the head, before any document-supplied content, and hands
+only that copy to the browser. The sample policy permits the inline CSS
+that Org mode exports require while blocking scripts, images, remote
+assets and forms:
+
+```ini
+content_security_policy = default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'
+```
+
+Guarantees:
+
+- The source document is never modified; only the private temporary
+  copy carries the policy, and it is injected before the browser ever
+  sees the document.
+- The policy precedes every element. Everything before the insertion
+  point is proven inert (a byte-order mark, whitespace, doctypes,
+  comments, processing instructions, and the `html` start tag) by a
+  quote-aware scanner; a document without a head gets a synthetic
+  head, and active content appearing before the head (scripts, for
+  example) gets the policy inserted before it.
+- Injection splices bytes: inline CSS, Unicode text, syntax
+  highlighting, tables and links outside the inserted element are
+  preserved verbatim.
+- A document-supplied CSP never substitutes for the configured
+  policy: browsers enforce all declared policies, so the injected
+  policy strictly constrains the document's own.
+- Documents that are not valid UTF-8, or whose preamble contains
+  malformed markup the scanner cannot prove inert, are rejected
+  fail-closed: the failure is logged, nothing is rendered, and the
+  source document is left in place.
+- The existing filesystem protections (no symlink following,
+  exclusive temporary file creation, restricted permissions, file
+  identity checks) are unchanged.
+
+Limitations:
+
+- Meta-element CSP cannot express some directives, such as
+  `frame-ancestors`, `sandbox` or `report-uri`.
+- CSP is a constraint on document behavior, not a browser sandbox.
+  It does not fully prevent top-level navigation: a user clicking a
+  link in a rendered document is followed. Treat rendered documents
+  as untrusted and inboxes as disposable.
+- PDF documents bypass CSP entirely; CSP is an HTML mechanism.
 
 
 ### From Python

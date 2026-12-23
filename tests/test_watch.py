@@ -8,11 +8,14 @@ from time import monotonic, sleep
 from unittest import TestCase
 from unittest.mock import patch
 from zensols.rend import ApplicationFactory
+from zensols.rend.csp import CspInjectionError
 from zensols.rend.domain import ConfigurationError
 from zensols.rend.watch import DirectoryWatcher, NativeSource, PollingSource
 
 _IS_DARWIN: bool = platform.system() == 'Darwin'
 _BROWSER_NAME: str = 'DarwinBrowser' if _IS_DARWIN else 'WebBrowser'
+_POLICY: str = ("default-src 'none'; style-src 'unsafe-inline'; "
+                "base-uri 'none'; form-action 'none'")
 
 
 class _Collector(logging.Handler):
@@ -65,11 +68,14 @@ class TestWatch(TestCase):
         self.assertEqual(
             _BROWSER_NAME, type(app.browser_manager.browser).__name__)
         self.assertEqual(2, len(app.watch_manager.watchers))
+        for watcher in app.watch_manager.watchers:
+            self.assertEqual(_POLICY, watcher.content_security_policy)
 
     def test_invalid_configuration(self) -> None:
         for kwargs in ({'directory': ''}, {'directory': None},
                        {'directory': 'x', 'extensions': ()},
-                       {'directory': 'x', 'poll_interval': 0}):
+                       {'directory': 'x', 'poll_interval': 0},
+                       {'directory': 'x', 'content_security_policy': ''}):
             with self.assertRaises(ConfigurationError):
                 DirectoryWatcher(**kwargs)
 
@@ -102,6 +108,112 @@ class TestWatch(TestCase):
             with self.assertRaises(OSError):
                 watcher._render(path, watcher._snapshot()[path], fail, Lock())
             self.assertEqual('original', path.read_text())
+
+    def test_csp_disabled_passthrough(self) -> None:
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp, 'doc.html')
+            path.write_text('<html><head><title>t</title></head></html>')
+            watcher = DirectoryWatcher(tmp, retain_seconds=.1)
+            shown: list[bytes] = []
+
+            def show(local: Path) -> None:
+                shown.append(local.read_bytes())
+
+            watcher._render(path, watcher._snapshot()[path], show, Lock())
+            self.assertEqual(path.read_bytes(), shown[0])
+            self.assertNotIn(b'Content-Security-Policy', shown[0])
+
+    def test_csp_injected_before_show(self) -> None:
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp, 'doc.html')
+            doc = ('<html><head><script>evil()</script>'
+                   '<title>naïve</title></head><body>x</body></html>')
+            path.write_text(doc, encoding='utf-8')
+            watcher = DirectoryWatcher(tmp, retain_seconds=.1,
+                                       content_security_policy=_POLICY)
+            shown: list[bytes] = []
+
+            def show(local: Path) -> None:
+                shown.append(local.read_bytes())
+
+            watcher._render(path, watcher._snapshot()[path], show, Lock())
+            local = shown[0]
+            self.assertEqual(b'<head><meta http-equiv="Content-Security-Policy"',
+                             local[local.index(b'<head>'):local.index(
+                                 b'<head>') +
+                                 len(b'<head><meta http-equiv="Content-Security-Policy"')])
+            self.assertLess(local.index(b'Content-Security-Policy'),
+                            local.index(b'<script>evil'))
+            self.assertIn('naïve'.encode('utf-8'), local)
+            self.assertEqual(doc.encode('utf-8'), path.read_bytes())
+            self.assertNotIn(b'Content-Security-Policy', path.read_bytes())
+
+    def test_csp_failure_retains_source(self) -> None:
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp, 'doc.html')
+            data = b'<html><head><title>\xff\xfe</title></head></html>'
+            path.write_bytes(data)
+            watcher = DirectoryWatcher(tmp, retain_seconds=.1,
+                                       content_security_policy=_POLICY)
+            shown: list[Path] = []
+
+            def show(local: Path) -> None:
+                shown.append(local)
+
+            with self.assertRaises(CspInjectionError):
+                watcher._render(path, watcher._snapshot()[path], show, Lock())
+            self.assertEqual(data, path.read_bytes())
+            self.assertEqual([], shown)
+            for factory in watcher._temp_files._factories.values():
+                self.assertEqual([], [p for p in factory.files
+                                      if p.exists()])
+
+    def test_csp_pdf_passthrough(self) -> None:
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp, 'doc.pdf')
+            data = b'%PDF-1.7 \xff\xfe not utf8'
+            path.write_bytes(data)
+            watcher = DirectoryWatcher(tmp, retain_seconds=.1,
+                                       content_security_policy=_POLICY)
+            shown: list[bytes] = []
+
+            def show(local: Path) -> None:
+                shown.append(local.read_bytes())
+
+            watcher._render(path, watcher._snapshot()[path], show, Lock())
+            self.assertEqual(data, shown[0])
+
+    def test_csp_render_loop(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp, 'inbox')
+            root.mkdir()
+            watcher = DirectoryWatcher(
+                root, poll_interval=.03, retry_interval=.1,
+                settle_interval=.04, process_existing=True,
+                delete_after_render=True, retain_seconds=.2,
+                content_security_policy=_POLICY)
+            stop, changed = Event(), Event()
+            received: list[bytes] = []
+
+            def show(local: Path) -> None:
+                received.append(local.read_bytes())
+
+            (root / 'doc.html').write_text(
+                '<html><head><title>t</title></head></html>')
+            thread = Thread(target=watcher.run,
+                            args=(PollingSource(), show, Lock(), stop,
+                                  changed), daemon=True)
+            thread.start()
+            try:
+                self._wait(lambda: len(received) == 1)
+                local = received[0]
+                self.assertLess(local.index(b'Content-Security-Policy'),
+                                local.index(b'<title>'))
+                self._wait(lambda: not (root / 'doc.html').exists())
+            finally:
+                stop.set()
+                changed.set()
+                thread.join(2)
 
     def _wait(self, condition: Callable[[], bool]) -> None:
         deadline = monotonic() + 4

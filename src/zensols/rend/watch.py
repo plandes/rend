@@ -8,7 +8,6 @@ import logging
 import os
 from pathlib import Path
 import platform
-import shutil
 import signal
 import stat
 from threading import Event, Lock, Thread, current_thread, main_thread
@@ -16,12 +15,15 @@ from time import monotonic, sleep
 from zensols.config import ConfigFactory
 from zensols.util.tempfile import TemporaryFileName
 from .browser import BrowserManager
+from .csp import CspInjector
 from .domain import ConfigurationError
 
 if TYPE_CHECKING:
     from watchdog.observers import Observer
 
 logger = logging.getLogger(__name__)
+
+_HTML_SUFFIXES = frozenset(('htm', 'html', 'xhtml'))
 
 
 class PollingSource(object):
@@ -126,6 +128,13 @@ class DirectoryWatcher(object):
     directory that is unavailable is retried every ``retry_interval``
     seconds and never created automatically.
 
+    When ``content_security_policy`` is set, HTML documents are
+    injected with the policy as the first element of the head before
+    the browser sees them; only the private local copy is modified.  A
+    document for which no injection point provably preceding all
+    active content exists fails closed: the failure is logged and the
+    source document is retained, like any other render failure.
+
     """
     directory: str | Path = field()
     """Inbox to watch; expanded (``~``) and made absolute at startup."""
@@ -154,6 +163,10 @@ class DirectoryWatcher(object):
     retain_seconds: float = field(default=3600.)
     """Seconds to keep the rendered local temporary copy."""
 
+    content_security_policy: str = field(default=None)
+    """Policy injected into HTML documents before rendering; disabled
+    when not set."""
+
     def __post_init__(self) -> None:
         if not isinstance(self.directory, (str, os.PathLike)) or \
                 str(self.directory).strip() == '':
@@ -170,6 +183,10 @@ class DirectoryWatcher(object):
         if min(self.poll_interval, self.retry_interval, self.settle_interval,
                self.retain_seconds) <= 0:
             raise ConfigurationError('Watch intervals must be positive')
+        if self.content_security_policy is not None:
+            self._csp = CspInjector(policy=self.content_security_policy)
+        else:
+            self._csp = None
         self._temp_files = _TempFiles(min(1., self.retain_seconds))
 
     def _snapshot(self) -> dict[Path, tuple[int, int, int, int, int]]:
@@ -194,11 +211,20 @@ class DirectoryWatcher(object):
                 p, f | os.O_NOFOLLOW | os.O_NONBLOCK)) as src:
             if _version(os.fstat(src.fileno())) != version:
                 return
+            data = src.read()
+            if self._csp is not None and \
+                    path.suffix.lower()[1:] in _HTML_SUFFIXES:
+                # Inject into the bytes destined for the local copy
+                # only; the source document is opened read-only and
+                # never rewritten.  A document that fails injection
+                # raises before any temporary file is created, so the
+                # caller retains the source and renders nothing.
+                data = self._csp.inject(data)
             local = self._temp_files.create(path.suffix.lower())
             with open(local, 'wb', opener=lambda p, f: os.open(
                     p, f | os.O_EXCL, 0o600)) as out:
                 try:
-                    shutil.copyfileobj(src, out)
+                    out.write(data)
                 except BaseException:
                     local.unlink(missing_ok=True)
                     raise
