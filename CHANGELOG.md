@@ -6,7 +6,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 
 ## [Unreleased]
+
+
+## [1.3.4] - 2026-12-23
 ### Added
+- `edit` command for editing the application configuration through the
+  system editor.
 - `rend` action and `zensols.rend.watch` module watching document inbox
   directories and rendering each arrived document through the browser,
   with per-directory native (FSEvents on macOS) or polling observers,
@@ -154,7 +159,8 @@ Downstream moderate risk update release.
 
 
 <!-- links -->
-[Unreleased]: https://github.com/plandes/rend/compare/v1.3.3...HEAD
+[Unreleased]: https://github.com/plandes/rend/compare/v1.3.4...HEAD
+[1.3.4]: https://github.com/plandes/rend/compare/v1.3.3...v1.3.4
 [1.3.3]: https://github.com/plandes/rend/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/plandes/rend/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/plandes/rend/compare/v1.3.0...v1.3.1
