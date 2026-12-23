@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 
 ## [Unreleased]
+### Added
+- `content_security_policy` field for `DirectoryWatcher` watchers,
+  injecting the configured policy as a `Content-Security-Policy` meta
+  element, placed as the first element inside the document head, into
+  the temporary HTML copy before browser rendering, leaving the source
+  document untouched. Markup whose insertion point cannot be proven
+  inert (scripts before the head, malformed tags, comments, quoted
+  attributes, non UTF-8) is rejected and the document is not rendered.
 
 
 ## [1.3.4] - 2026-12-23
