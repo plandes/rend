@@ -9,7 +9,7 @@ import logging
 import webbrowser
 import screeninfo as si
 from screeninfo.common import Monitor
-from . import Size, Location, Presentation, Browser
+from . import RenderFileError, Size, Location, Presentation, Browser
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +28,8 @@ class WebBrowser(Browser):
     def _open_url(self, url: str):
         if logger.isEnabledFor(logging.INFO):
             logger.info(f'opening browser at: {url}')
-        webbrowser.open(url, autoraise=False)
+        if not webbrowser.open(url, autoraise=False):
+            raise RenderFileError(f"Could not open: {url}")
 
     def _show(self, presentation: Presentation):
         loc: Location

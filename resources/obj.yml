@@ -108,3 +108,17 @@ rend_figure_location_transmuter:
   timeout_secs: 0.5
   figure_params:
     image_format: svg
+
+
+## Directory watches
+#
+rend_default_observer:
+  class_name: zensols.rend.watch.PollingSource
+
+rend_darwin_observer:
+  class_name: zensols.rend.watch.NativeSource
+
+rend_watch_manager:
+  class_name: zensols.rend.watch.WatchManager
+  default_observer_name: rend_default_observer
+  watchers: []

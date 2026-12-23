@@ -3,7 +3,7 @@
 """
 from __future__ import annotations
 __author__ = 'Paul Landes'
-from typing import Sequence, TypeAlias
+from typing import Optional, Sequence, TypeAlias
 from dataclasses import dataclass, field
 from abc import ABCMeta, abstractmethod
 import logging
@@ -106,6 +106,8 @@ class Browser(Dictable, metaclass=ABCMeta):
 
         """
         presentation = self.file_type_filter(presentation)
+        if not presentation.locations:
+            raise RenderFileError("No displayable locations")
         self._show(presentation)
 
     @abstractmethod
@@ -127,7 +129,7 @@ class BrowserManager(object):
     default_browser_name: str = field()
     """The app config section name of the default browser definition."""
 
-    browser: Browser = field(default=None)
+    browser: Optional[Browser] = field(default=None)
     """The platform implementation of the file browser."""
 
     display_names: Sequence[str] = field(default_factory=list)
@@ -138,7 +140,7 @@ class BrowserManager(object):
     transmuters: tuple[LocationTransmuter, ...] = field(default_factory=list)
     """A list of transmuters that map concrete locations to the ephemeral."""
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.browser is None:
             os_name: str = platform.system().lower()
             sec_name: str = f'rend_{os_name}_browser'

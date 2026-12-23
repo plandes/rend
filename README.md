@@ -51,6 +51,70 @@ $ rend example.pdf
 See the [configuration file] example.
 
 
+### Watching document inboxes
+
+Run `rend watch -c test-resources/watch.conf` in the foreground under your
+desktop user's supervisor. Adapt [the sample](test-resources/watch.conf)
+to dedicated inboxes. Install `watchdog>=6,<8` when running from source.
+Each inbox is independent. Darwin selects `rend_darwin_observer` (watchdog
+FSEvents), while Linux and other platforms select `rend_default_observer`
+(polling). Set `observer_name = rend_default_observer` for SMB, or if a
+VirtioFS guest write does not trigger a host notification. Native mode
+checks watch health every `retry_interval` seconds (15 by default) without
+periodically listing the directory. Missing directories are never created.
+
+#### Configuring the watcher
+
+Each inbox is a `zensols.rend.watch.DirectoryWatcher` section listed in
+the `rend_watch_manager` section:
+
+```ini
+[rend_watch_downloads]
+class_name = zensols.rend.watch.DirectoryWatcher
+directory = ~/Downloads/inbox
+extensions = list: html, pdf
+
+[rend_watch_manager]
+watchers = instance: list: rend_watch_downloads
+```
+
+Fields of a watcher section:
+
+- `directory` (required): inbox to watch, expanded (`~`) and made
+  absolute; never created automatically.
+- `observer_name`: observer section for this inbox, one of
+  `rend_darwin_observer` (watchdog FSEvents) or `rend_default_observer`
+  (polling; use for SMB or VirtioFS mounts). When not set, the platform
+  selects it, falling back to the manager's `default_observer_name`.
+- `extensions`: case-insensitive filename suffixes to render (default
+  `html, pdf`).
+- `settle_interval`: seconds a document must remain unchanged before it
+  renders (default 0.5).
+- `poll_interval`: seconds between directory snapshots in polling mode
+  (default 1).
+- `retry_interval`: seconds between availability retries and, in native
+  mode, watch health checks (default 15).
+- `process_existing`: render documents already present at first
+  attachment (default `False`).
+- `delete_after_render`: delete the source document once the viewer
+  accepts the launch request (default `False`).
+- `retain_seconds`: how long the private local rendered copy is kept
+  (default 3600).
+
+Publish a complete self-contained HTML or PDF by renaming a temporary file
+within the inbox to a unique final name. Relative assets are not copied.
+Hidden files, symlinks and empty files are ignored. The default
+`process_existing = False` skips files present at first attachment.
+Set it to True to process a backlog. Failed launches leave the document
+in place. Republish under a fresh name to retry.
+
+Deletion is off by default. **The sample enables deletion** of an unchanged
+source after the viewer accepts the launch request. This does not confirm
+that the page finished loading. Use disposable exports only. The private
+local copy expires after `retain_seconds` (3600 by default) or normal exit.
+Only use trusted inboxes since HTML can run scripts and fetch remote assets.
+
+
 ### From Python
 
 The package is designed to be easy invoke from Python as well (note the

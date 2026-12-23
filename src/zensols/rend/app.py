@@ -7,8 +7,9 @@ from typing import Tuple, Optional
 from dataclasses import dataclass, field
 import logging
 from zensols.cli import ApplicationError
+from .watch import WatchManager
 from . import (
-    RenderFileError, LocationType, Extent, Location,
+    RenderFileError, ConfigurationError, LocationType, Extent, Location,
     Presentation, BrowserManager
 )
 
@@ -29,7 +30,16 @@ class Application(object):
     height: int = field(default=None)
     """The height to set, or use the configuraiton if not set."""
 
-    def config(self):
+    watch_manager: WatchManager = field(default=None)
+    """Watch manager for the watch action."""
+
+    def watch(self) -> None:
+        """Render documents arriving in configured directories."""
+        if not self.watch_manager or not self.watch_manager.watchers:
+            raise ApplicationError("Configure rend_watch_manager.watchers")
+        self.watch_manager.run(self.browser_manager)
+
+    def config(self) -> None:
         """Print the display configurations."""
         dsps = sorted(self.browser_manager.displays.items(), key=lambda x: x[0])
         for n, dsp in dsps:
@@ -43,14 +53,14 @@ class Application(object):
         if self.width is None and self.height is None:
             extent = None
         elif self.width is None or self.height is None:
-            raise ApplicationError(
+            raise ConfigurationError(
                 'Both width and height are expected when either is given')
         else:
             extent = Extent(self.width, self.height, 0, 0)
         return extent
 
     def show(self, locations: Tuple[str, ...],
-             location_type: LocationType = None):
+             location_type: LocationType = None) -> None:
         """Open and display a file with the application's extents set for the
         display.
 
@@ -73,6 +83,6 @@ class Application(object):
         except RenderFileError as e:
             raise ApplicationError(str(e)) from e
 
-    def __call__(self, *args, **kwargs):
+    def __call__(self, *args, **kwargs) -> None:
         """See :meth:`show`."""
         return self.show(*args, **kwargs)

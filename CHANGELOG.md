@@ -6,6 +6,20 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 
 ## [Unreleased]
+### Added
+- `rend` action and `zensols.rend.watch` module watching document inbox
+  directories and rendering each arrived document through the browser,
+  with per-directory native (FSEvents on macOS) or polling observers,
+  startup and availability retries, per-file failure isolation, and
+  managed temporary copy cleanup.
+- `ConfigurationError` domain exception for objects configured with
+  unusable settings.
+
+### Changed
+- Unusable configuration now raises the domain `ConfigurationError`
+  instead of the ambiguous built-in exceptions.
+- Added type annotations to the watch, application and browser
+  manager classes.
 
 
 ## [1.3.3] - 2026-04-27

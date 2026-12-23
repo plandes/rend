@@ -31,6 +31,11 @@ class FileNotFoundError(RenderFileError):
         self.path = path
 
 
+class ConfigurationError(RenderFileError):
+    """Raised when an object is configured with unusable settings."""
+    pass
+
+
 class LocationType(Enum):
     """Identifies a URL or a file name.
 
