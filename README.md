@@ -51,6 +51,105 @@ $ rend example.pdf
 See the [configuration file] example.
 
 
+### Configuring the browser
+
+Browsing and window placement are managed by the top-level
+`rend_browser_manager` section, which creates the browser for the
+platform and shows every document.
+
+- `display_names`: the list of configured display sections, each
+  giving the window placement for one screen (see
+  [Display placement](#display-placement)).
+- `default_browser_name`: the browser section to use when the
+  platform-specific section (`rend_darwin_browser` on macOS) is not
+  configured (defaults to `rend_default_browser`).
+- `transmuters`: location transmuters that replace data files (CSV
+  tables, `-table.yml` tables and `-figure.yml` figures) with the
+  ephemeral pages served by the Dash application (see
+  [Rendering data files](#rendering-data-files)).
+
+#### Display placement
+
+A window's position and size is its *extent*.  Each render probes the
+size of the active screen, matches it against the configured displays,
+and places the window using that display's target section, named after
+the display with `_target` appended.  The `rend config` action prints
+the detected screen along with every configured display.
+
+```ini
+[laptop]
+width = 1024
+height = 760
+
+[laptop_target]
+x = -20
+width = 700
+height = 1050
+
+[rend_browser_manager]
+display_names = list: laptop
+```
+
+- `x`, `y`: the window's top-left corner; a negative value places the
+  corner off screen, hiding the window chrome.
+- `width`, `height`: the window size in pixels.
+
+When the probed screen matches no display, a window filling the left
+half of the screen is used and a warning is logged.
+
+#### The macOS browser
+
+The `rend_darwin_browser` section configures the macOS browser, which
+opens documents in Preview.app and web content in Safari.app.
+
+- `web_extensions`: extensions displayed in Safari.app rather than in
+  Preview.app (defaults to `html` and `svg`).
+- `update_page`: restore the shown page in Preview.app when a document
+  is re-rendered; `true` returns to the page that was showing, a
+  number goes to that page, and `false` (the default) leaves the page
+  wherever the app puts it (see
+  [macOS page persistence](#macos-page-persistence)).
+- `switch_back_app`: macOS application activated (focused) via
+  AppleScript after each render, such as `Emacs`, so focus returns
+  from the viewer the launch raised; disabled when not set.
+- `mangle_url`: add a trailing `/` to URLs, which Safari requires for
+  some directory URLs (defaults to `false`).
+- `safari_always_reposition`: resize and reposition the Safari window
+  each time its URL is rerendered; when `false`, a window already
+  showing the URL is only raised (defaults to `true`; see
+  [Safari browser](#safari-browser)).
+- `safari_refresh`: reload an existing Safari window in place, keeping
+  the text where it is scrolled, rather than resetting the page to its
+  beginning (defaults to `false`).
+- `applescript_warns`: AppleScript failure messages, matched as
+  substrings, logged as warnings instead of raised; the default
+  silences the assistive-access denial.
+- `script_paths`: the AppleScript files that drive Preview.app and
+  Safari.app; the defaults are the scripts shipped in `resources/`.
+
+```ini
+[rend_darwin_browser]
+switch_back_app = Emacs
+update_page = true
+safari_refresh = true
+```
+
+#### The cross-platform browser
+
+`rend_default_browser` uses Python's `webbrowser` module, which opens
+each location in the system's configured browser.  It is used on
+non-macOS platforms and accepts no window placement options: content
+opens at whatever size the browser chooses.
+
+#### The file type filter
+
+The `rend_file_type_filter` section drops locations that do not look
+renderable before anything is shown; a location is kept when its file
+name matches `name_regex` or its mime type, detected from the file
+content, matches `mime_regex`.  The defaults keep PDF, HTML and SVG
+names, images and PDF mime types; dropped locations are logged.
+
+
 ### Watching document inboxes
 
 Run `rend watch -c test-resources/watch.conf` in the foreground under your

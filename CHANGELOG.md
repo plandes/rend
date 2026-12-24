@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   the configured macOS application via AppleScript after each
   document render so window focus returns to it; disabled when not
   set.
+- README documentation for the browser manager, display placement, the
+  macOS and cross-platform browsers, and the file type filter, with
+  example configurations in the linked configuration file.
 
 
 ## [1.3.4] - 2026-12-23
