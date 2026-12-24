@@ -106,6 +106,11 @@ Fields of a watcher section:
   to the browser; the source document is never modified (see
   [Content Security Policy](#content-security-policy)). When not set,
   documents render verbatim. PDF documents are never modified.
+- `switch_back_app`: macOS application activated (focused) via
+  AppleScript after each render is handed to the browser, so focus
+  returns to it from whatever the launch raised; for example, set it
+  to `Emacs` to raise the Emacs.app window. When not set, focus is
+  left with the viewer.
 
 Publish a complete self-contained HTML or PDF by renaming a temporary file
 within the inbox to a unique final name. Relative assets are not copied.
