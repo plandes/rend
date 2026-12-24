@@ -19,6 +19,7 @@ from .csp import CspInjector
 from .domain import ConfigurationError
 
 if TYPE_CHECKING:
+    from watchdog.events import FileSystemEvent
     from watchdog.observers import Observer
 
 logger = logging.getLogger(__name__)
@@ -41,7 +42,7 @@ class NativeSource(object):
         from watchdog.observers import Observer
 
         class Handler(FileSystemEventHandler):
-            def on_any_event(self, event):
+            def on_any_event(self, event: FileSystemEvent) -> None:
                 if event.event_type in ('created', 'moved', 'modified',
                                         'deleted'):
                     changed.set()
@@ -72,7 +73,7 @@ class _TempFiles(object):
         self._lock = Lock()
         self._factories: dict[str, TemporaryFileName] = {}
         self._expiry: dict[Path, float] = {}
-        self._thread: Thread = None
+        self._thread: Thread | None = None
 
     def create(self, suffix: str) -> Path:
         """Return a new tracked, temporary path ending in ``suffix``."""
@@ -139,7 +140,7 @@ class DirectoryWatcher(object):
     directory: str | Path = field()
     """Inbox to watch; expanded (``~``) and made absolute at startup."""
 
-    observer_name: str = field(default=None)
+    observer_name: str | None = field(default=None)
     """Config section supplying the source; platform-selected when not set."""
 
     extensions: tuple[str, ...] = field(default=('html', 'pdf'))
@@ -163,7 +164,7 @@ class DirectoryWatcher(object):
     retain_seconds: float = field(default=3600.)
     """Seconds to keep the rendered local temporary copy."""
 
-    content_security_policy: str = field(default=None)
+    content_security_policy: str | None = field(default=None)
     """Policy injected into HTML documents before rendering; disabled
     when not set."""
 
@@ -184,14 +185,15 @@ class DirectoryWatcher(object):
                self.retain_seconds) <= 0:
             raise ConfigurationError('Watch intervals must be positive')
         if self.content_security_policy is not None:
-            self._csp = CspInjector(policy=self.content_security_policy)
+            self._csp: CspInjector | None = CspInjector(
+                policy=self.content_security_policy)
         else:
             self._csp = None
         self._temp_files = _TempFiles(min(1., self.retain_seconds))
 
     def _snapshot(self) -> dict[Path, tuple[int, int, int, int, int]]:
         directory = Path(self.directory)
-        files = {}
+        files: dict[Path, tuple[int, int, int, int, int]] = {}
         for path in directory.iterdir():
             if path.name.startswith('.') or \
                     path.suffix.lower()[1:] not in self.extensions:
@@ -241,11 +243,11 @@ class DirectoryWatcher(object):
     def run(self, source: PollingSource | NativeSource,
             show: Callable[[Path], None], lock: Lock, stop: Event,
             changed: Event) -> None:
-        seen = None
-        available = None
+        seen: dict[Path, tuple[int, int, int, int, int]] | None = None
+        available: bool | None = None
         directory = Path(self.directory)
         while not stop.is_set():
-            observer = None
+            observer: Observer | None = None
             try:
                 root = directory.lstat()
                 if not stat.S_ISDIR(root.st_mode):
@@ -332,8 +334,8 @@ class WatchManager(object):
 
     def run(self, browser_manager: BrowserManager) -> None:
         stop, lock = Event(), Lock()
-        workers = []
-        main = current_thread() is main_thread()
+        workers: list[tuple[Thread, Event]] = []
+        main: bool = current_thread() is main_thread()
         if main:
             previous = signal.signal(signal.SIGTERM, lambda *_: stop.set())
         try:
