@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   document untouched. Markup whose insertion point cannot be proven
   inert (scripts before the head, malformed tags, comments, quoted
   attributes, non UTF-8) is rejected and the document is not rendered.
+- `switch_back_app` field for `DirectoryWatcher` watchers, activating
+  the configured macOS application via AppleScript after each
+  document render so window focus returns to it; disabled when not
+  set.
 
 
 ## [1.3.4] - 2026-12-23

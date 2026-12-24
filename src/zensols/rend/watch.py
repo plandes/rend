@@ -168,6 +168,10 @@ class DirectoryWatcher(object):
     """Policy injected into HTML documents before rendering; disabled
     when not set."""
 
+    switch_back_app: str | None = field(default=None)
+    """Application to activate (focus) after each render; disabled
+    when not set."""
+
     def __post_init__(self) -> None:
         if not isinstance(self.directory, (str, os.PathLike)) or \
                 str(self.directory).strip() == '':
@@ -206,6 +210,19 @@ class DirectoryWatcher(object):
                 files[path] = _version(st)
         return files
 
+    def _switch_back(self) -> None:
+        """Activate :attr:`switch_back_app` after rendering, if set.
+
+        """
+        if self.switch_back_app is not None:
+            import applescript
+            ret = applescript.run(
+                f'tell application "{self.switch_back_app}" to activate')
+            if ret.code != 0:
+                logger.warning(
+                    f'Could not activate: {self.switch_back_app}: '
+                    f'{ret.err} ({ret.code})')
+
     def _render(self, path: Path, version: tuple[int, int, int, int, int],
                 show: Callable[[Path], None], lock: Lock) -> None:
         # Never interpolate a remote filename into an AppleScript.
@@ -235,6 +252,7 @@ class DirectoryWatcher(object):
                 return
             with lock:
                 show(local)
+                self._switch_back()
             if self.delete_after_render and _version(path.lstat()) == version:
                 path.unlink()
         finally:

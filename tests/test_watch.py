@@ -1,12 +1,13 @@
 import logging
 import platform
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event, Lock, Thread
 from time import monotonic, sleep
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from zensols.rend import ApplicationFactory
 from zensols.rend.csp import CspInjectionError
 from zensols.rend.domain import ConfigurationError
@@ -108,6 +109,49 @@ class TestWatch(TestCase):
             with self.assertRaises(OSError):
                 watcher._render(path, watcher._snapshot()[path], fail, Lock())
             self.assertEqual('original', path.read_text())
+
+    def test_switch_back_default(self) -> None:
+        with TemporaryDirectory() as tmp:
+            watcher = DirectoryWatcher(tmp)
+            self.assertIsNone(watcher.switch_back_app)
+
+    def test_switch_back_after_show(self) -> None:
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp, 'doc.html')
+            path.write_text('x')
+            watcher = DirectoryWatcher(tmp, retain_seconds=.1,
+                                       switch_back_app='Emacs')
+            shown: list[Path] = []
+
+            def show(local: Path) -> None:
+                shown.append(local)
+
+            applescript = MagicMock()
+            applescript.run.return_value = MagicMock(code=0, err='', out='')
+            with patch.dict(sys.modules, {'applescript': applescript}):
+                watcher._render(path, watcher._snapshot()[path], show,
+                                Lock())
+            self.assertEqual(1, len(shown))
+            applescript.run.assert_called_once_with(
+                'tell application "Emacs" to activate')
+
+    def test_switch_back_skipped_on_show_failure(self) -> None:
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp, 'doc.html')
+            path.write_text('x')
+            watcher = DirectoryWatcher(tmp, retain_seconds=.1,
+                                       switch_back_app='Emacs')
+
+            def fail(local: Path) -> None:
+                raise OSError('launch failed')
+
+            applescript = MagicMock()
+            with patch.dict(sys.modules, {'applescript': applescript}):
+                with self.assertRaises(OSError):
+                    watcher._render(path, watcher._snapshot()[path], fail,
+                                    Lock())
+            applescript.run.assert_not_called()
+            self.assertEqual('x', path.read_text())
 
     def test_csp_disabled_passthrough(self) -> None:
         with TemporaryDirectory() as tmp:
