@@ -1,7 +1,7 @@
 -- Browse to theUrlList adding each as a tab and showing the window set the
 -- window extents of it.  A window with a single tab for this URL does not yet
 -- exist, create one.
-on showSafariMulti(theUrlList, x, y, width, height)
+on showSafariMulti(theUrlList, x, y, width, height, resize)
     log("showSafariMulti")
     tell application "Safari"
 	--activate
@@ -56,7 +56,9 @@ on showSafariMulti(theUrlList, x, y, width, height)
 		end repeat
 	    end tell
 	end if
-	set theBounds to {x, y, width, height}
-	set the bounds of the window 1 to theBounds
+	if (resize) then
+	    set theBounds to {x, y, width, height}
+	    set the bounds of the window 1 to theBounds
+	end if
     end tell
 end showSafariMulti

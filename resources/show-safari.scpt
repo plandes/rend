@@ -1,6 +1,6 @@
 -- Browse to theURL and showing the window set the window extents of it.  A
 -- window with a single tab for this URL does not yet exist, create one.
-on showSafari(theUrl, x, y, width, height, alwaysReposition, refresh)
+on showSafari(theUrl, x, y, width, height, alwaysReposition, refresh, resize)
     set targetWindowFound to false
     set targetWindow to ""
     log("browsing to " & theUrl)
@@ -34,7 +34,7 @@ on showSafari(theUrl, x, y, width, height, alwaysReposition, refresh)
 		     end tell
 		end tell
 	    end if
-	    if (alwaysReposition) then
+	    if (resize and alwaysReposition) then
 	       set theBounds to {x, y, width, height}
 	       set the bounds of the window 1 to theBounds
 	    end if    
@@ -45,8 +45,10 @@ on showSafari(theUrl, x, y, width, height, alwaysReposition, refresh)
 		if thisWindow's document is theDoc then set targetWindow to thisWindow
 	    end repeat
 	    log("target created with: " & URL of current tab of targetWindow)
-	    set theBounds to {x, y, width, height}
-	    set the bounds of the window 1 to theBounds
+	    if (resize) then
+	        set theBounds to {x, y, width, height}
+	        set the bounds of the window 1 to theBounds
+	    end if
 	end if
     end tell
 end showSafari

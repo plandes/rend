@@ -65,8 +65,7 @@ platform and shows every document.
   configured (defaults to `rend_default_browser`).
 - `transmuters`: location transmuters that replace data files (CSV
   tables, `-table.yml` tables and `-figure.yml` figures) with the
-  ephemeral pages served by the Dash application (see
-  [Rendering data files](#rendering-data-files)).
+  ephemeral pages served by the Dash application.
 
 #### Display placement
 
@@ -107,8 +106,7 @@ opens documents in Preview.app and web content in Safari.app.
 - `update_page`: restore the shown page in Preview.app when a document
   is re-rendered; `true` returns to the page that was showing, a
   number goes to that page, and `false` (the default) leaves the page
-  wherever the app puts it (see
-  [macOS page persistence](#macos-page-persistence)).
+  wherever the app puts it.
 - `switch_back_app`: macOS application activated (focused) via
   AppleScript after each render, such as `Emacs`, so focus returns
   from the viewer the launch raised; disabled when not set.
@@ -116,11 +114,13 @@ opens documents in Preview.app and web content in Safari.app.
   some directory URLs (defaults to `false`).
 - `safari_always_reposition`: resize and reposition the Safari window
   each time its URL is rerendered; when `false`, a window already
-  showing the URL is only raised (defaults to `true`; see
-  [Safari browser](#safari-browser)).
+  showing the URL is only raised (defaults to `true`).
 - `safari_refresh`: reload an existing Safari window in place, keeping
   the text where it is scrolled, rather than resetting the page to its
   beginning (defaults to `false`).
+- `resize_window`: resize and reposition the viewer window on each
+  render (the default); when `false`, renders update the content in
+  place without moving or resizing the window.
 - `applescript_warns`: AppleScript failure messages, matched as
   substrings, logged as warnings instead of raised; the default
   silences the assistive-access denial.
@@ -132,6 +132,7 @@ opens documents in Preview.app and web content in Safari.app.
 switch_back_app = Emacs
 update_page = true
 safari_refresh = true
+resize_window = false
 ```
 
 #### The cross-platform browser

@@ -29,7 +29,7 @@ on getPageNumber()
 end getPageNumber
 
 -- display a PDF file with Preview.app and set the window extents of it.
-on showPreview(filename, x, y, width, height, updatePage, pageToSet)
+on showPreview(filename, x, y, width, height, updatePage, pageToSet, resize)
     set currentPageNumber to null
     if updatePage then
 	set currentPageNumber to getPageNumber()
@@ -42,8 +42,10 @@ on showPreview(filename, x, y, width, height, updatePage, pageToSet)
     delay 0.1
     tell application "Preview"
         activate
-        set theBounds to {x, y, width, height}
-        set the bounds of the window 1 to theBounds
+        if (resize) then
+            set theBounds to {x, y, width, height}
+            set the bounds of the window 1 to theBounds
+        end if
     end tell
     if updatePage and pageToSet is null then
  	set pageToSet to getPageNumber()

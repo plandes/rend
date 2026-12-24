@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - README documentation for the browser manager, display placement, the
   macOS and cross-platform browsers, and the file type filter, with
   example configurations in the linked configuration file.
+- `resize_window` field for the macOS browser (enabled by default); when
+  disabled, documents are shown by updating content without resizing
+  or repositioning the viewer window.
 
 
 ## [1.3.4] - 2026-12-23

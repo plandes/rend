@@ -84,6 +84,12 @@ class DarwinBrowser(Browser):
     of the HTML content.
 
     """
+    resize_window: bool = field(default=True)
+    """Whether to resize and reposition the viewer window when showing
+    content.  When ``False``, the content is updated without moving or
+    resizing the window.
+
+    """
     def __post_init__(self):
         # try to install the applescript module if possible
         self._assert_applescript()
@@ -171,6 +177,7 @@ class DarwinBrowser(Browser):
             file_form, extent.x, extent.y, extent.width, extent.height]
         if extra is not None:
             params.extend(extra)
+        params.append('true' if self.resize_window else 'false')
         args: str = ', '.join(map(str, params))
         fn: str = f'{func}({args})'
         cmd: str = (show_script + '\n' + fn)
